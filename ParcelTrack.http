@@ -1,0 +1,98 @@
+# ParcelTrack.http: requests the marker can replay, from the top.
+# host = the address in your browser when you press F5 (the http profile).
+@host = http://localhost:5420
+
+
+### 1. GET /api/parcels. Expect 200, with fees
+GET {{host}}/api/parcels
+
+### 2. POST with no token. Expect 401
+POST {{host}}/api/parcels
+Content-Type: application/json
+
+{
+  "trackingCode": "PT-200201",
+  "recipient": "Damion Clarke",
+  "weightKg": 4.2,
+  "status": "Received",
+  "branchId": 5
+}
+
+### 3. Login as staff. Expect 200 + token
+# @name loginStaff
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "staff@parceltrack.test",
+  "password": "Pass123!"
+}
+
+### 4. Login as staff, wrong password. Expect 401
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "staff@parceltrack.test",
+  "password": "wrong"
+}
+
+### 5. Request 2 again, with the Staff token. Expect 201 + Location
+POST {{host}}/api/parcels
+Content-Type: application/json
+Authorization: Bearer {{loginStaff.response.body.$.token}}
+X-Client: Branch desk
+
+{
+  "trackingCode": "PT-200201",
+  "recipient": "Damion Clarke",
+  "weightKg": 4.2,
+  "status": "Received",
+  "branchId": 5
+}
+
+### 6. POST with tracking code AB-12. Expect 400, the Part E message
+POST {{host}}/api/parcels
+Content-Type: application/json
+Authorization: Bearer {{loginStaff.response.body.$.token}}
+X-Client: Branch desk
+
+{
+  "trackingCode": "AB-12",
+  "recipient": "Damion Clarke",
+  "weightKg": 4.2,
+  "status": "Received",
+  "branchId": 5
+}
+
+### 7. POST with the Staff token, no X-Client. Expect 400, the Part C message
+POST {{host}}/api/parcels
+Content-Type: application/json
+Authorization: Bearer {{loginStaff.response.body.$.token}}
+
+{
+  "trackingCode": "PT-200202",
+  "recipient": "Nadine Walker",
+  "weightKg": 1.0,
+  "status": "Received",
+  "branchId": 1
+}
+
+### 8. DELETE /api/parcels/5 with the Staff token. Expect 403
+DELETE {{host}}/api/parcels/5
+Authorization: Bearer {{loginStaff.response.body.$.token}}
+
+### 9. Login as admin. Expect 200 + token
+# @name loginAdmin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@parceltrack.test",
+  "password": "Pass123!"
+}
+
+### 10. DELETE /api/parcels/5 with the Admin token. Expect 204
+DELETE {{host}}/api/parcels/5
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+X-Client: Branch desk
